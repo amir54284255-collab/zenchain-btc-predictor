@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZenChain</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            font-family: 'Arial', sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background: #000; 
+            color: #fff; 
+            line-height: 1.6;
+        }
+        h1 { text-align: center; margin-bottom: 10px; color: #29b474; }
+        p { text-align: center; margin-bottom: 20px; }
+        #currentPriceHeader { text-align: center; font-size: 18px; margin: 10px 0; color: #29b474; }
+        #chartContainer { 
+            width: 100%; 
+            height: 400px; 
+            margin: 20px auto; 
+            background: #111; 
+            border-radius: 10px; 
+            padding: 10px;
+        }
+        button { 
+            padding: 12px 24px; 
+            margin: 5px; 
+            color: white; 
+            border: none; 
+            border-radius: 25px; 
+            cursor: pointer; 
+            font-size: 16px; 
+            transition: all 0.3s ease; 
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        #connectBtn { 
+            background: #29b474; 
+            box-shadow: 0 4px 8px rgba(41, 180, 116, 0.3);
+        }
+        #connectBtn:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 6px 12px rgba(41, 180, 116, 0.4); 
+            background: #1e8f5a;
+        }
+        #disconnectBtn { 
+            background: #ff4757; 
+            box-shadow: 0 4px 8px rgba(255, 71, 87, 0.3);
+        }
+        #disconnectBtn:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 6px 12px rgba(255, 71, 87, 0.4); 
+            background: #ff3742;
+        }
+        #pumpBtn { 
+            background: #29b474; 
+            box-shadow: 0 4px 8px rgba(41, 180, 116, 0.3);
+        }
+        #pumpBtn:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 6px 12px rgba(41, 180, 116, 0.4); 
+            background: #1e8f5a;
+        }
+        #dumpBtn { 
+            background: #ff4757; 
+            box-shadow: 0 4px 8px rgba(255, 71, 87, 0.3);
+        }
+        #dumpBtn:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 6px 12px rgba(255, 71, 87, 0.4); 
+            background: #ff3742;
+        }
+        button:disabled { 
+            background: #555; 
+            cursor: not-allowed; 
+            transform: none; 
+            box-shadow: none;
+        }
+        input[type="number"] {
+            padding: 12px;
+            margin: 10px;
+            background: #111;
+            color: #fff;
+            border: 1px solid #29b474;
+            border-radius: 5px;
+            font-size: 16px;
+            width: 100px;
+            text-align: center;
+        }
+        #status { 
+            margin: 10px 0; 
+            padding: 15px; 
+            background: #111; 
+            border-radius: 10px; 
+            border-left: 4px solid #29b474; 
+            transition: all 0.3s ease;
+            word-break: break-word;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .hidden { display: none; }
+        #walletInfo, #betSection { text-align: center; margin: 20px 0; }
+        #timer { font-size: 18px; color: #29b474; font-weight: bold; }
+        #betAmountLabel { margin: 10px 0; }
+        #startPrice { text-align: center; font-size: 16px; color: #ccc; margin: 5px 0; }
+        #status a { 
+            color: #29b474; 
+            text-decoration: none; 
+            font-size: 14px; 
+            background: #222; 
+            padding: 5px 10px; 
+            border-radius: 5px; 
+            display: inline-block; 
+            margin: 5px 0;
+        }
+        #status a:hover { text-decoration: underline; background: #333; }
+        #logo { 
+            display: block; 
+            margin: 0 auto 10px; 
+            width: 100px; 
+            height: auto; 
+            border-radius: 20px;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+        }
+
+        /* Modal Styles */
+        #confirmModal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+        }
+        #confirmModalContent {
+            background: #111;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+        #confirmModal h3 { color: #29b474; margin-bottom: 10px; }
+        #confirmModal p { margin-bottom: 20px; }
+        #yesBtn { background: #29b474; }
+        #noBtn { background: #ff4757; margin-left: 10px; }
+        #yesBtn:hover, #noBtn:hover { transform: translateY(-2px); }
+
+        /* Mobile Optimization */
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            #chartContainer { height: 300px; padding: 5px; }
+            button { width: 100%; margin: 10px 0; padding: 15px; font-size: 18px; }
+            input[type="number"] { width: 80%; }
+            h1 { font-size: 24px; }
+            #yesBtn, #noBtn { width: 48%; margin: 0 1%; }
+            #status { 
+                padding: 20px; 
+                font-size: 14px; 
+                line-height: 1.4; 
+                max-height: 150px;
+            }
+            #status a { 
+                font-size: 12px; 
+                padding: 8px 12px; 
+                width: 100%; 
+                box-sizing: border-box; 
+                margin: 5px 0;
+            }
+            #logo { width: 80px; border-radius: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <img id="logo" src="https://pbs.twimg.com/profile_images/1828045721926295552/kto72DAJ.png" alt="ZenChain Logo">
+    <h1>BTC Price Predictor</h1>
+    <p>Predict if BTC price will PUMP or DUMP in the next 1 minute. Bet amount: 0.1 to 1 ZTC.</p>
+    
+    <button id="connectBtn">Connect Wallet</button>
+    <button id="disconnectBtn" class="hidden">Disconnect Wallet</button>
+    <div id="walletInfo" class="hidden">
+        <p>Address: <span id="address"></span></p>
+        <p>Balance: <span id="balance"></span> ZTC</p>
+    </div>
+    
+    <div id="currentPriceHeader">
+        Current BTC Price: $<span id="currentPriceHeaderSpan"></span>
+    </div>
+    
+    <div id="chartContainer">
+        <canvas id="btcChart"></canvas>
+    </div>
+    
+    <div id="betSection" class="hidden">
+        <div id="betAmountLabel">
+            <label for="betAmount">Bet Amount (ZTC):</label>
+            <input type="number" id="betAmount" min="0.1" max="1" step="0.1" value="0.1">
+        </div>
+        <p id="startPrice" class="hidden">Start Price: $<span id="startPriceSpan"></span></p>
+        <button id="pumpBtn">PUMP ↑</button>
+        <button id="dumpBtn">DUMP ↓</button>
+        <p id="timer" class="hidden"></p>
+    </div>
+    
+    <div id="status"></div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal">
+        <div id="confirmModalContent">
+            <h3>Confirm Your Bet</h3>
+            <p>If you predict correctly, you win double your ZTC bet. If you predict wrong, you lose your bet ZTC.</p>
+            <p>Do you want to continue?</p>
+            <button id="yesBtn">Yes</button>
+            <button id="noBtn">No</button>
+        </div>
+    </div>
+
+    <script>
+        console.log('Script loaded. Ethers version:', typeof ethers !== 'undefined' ? ethers.version : 'Not loaded');
+        console.log('Window.ethereum:', typeof window.ethereum);
+
+        const ZENCHAIN_CONFIG = {
+            chainId: 8408, // 0x20d8
+            chainName: 'ZenChain Testnet',
+            nativeCurrency: { name: 'ZTC', symbol: 'ZTC', decimals: 18 },
+            rpcUrls: ['https://zenchain-testnet.api.onfinality.io/public'],
+            blockExplorerUrls: ['https://zentrace.io']
+        };
+
+        const TREASURY_PRIVATE_KEY = '0xdd9b8ef6eac5e225e3eb23f5a632fe85587ae6c431e471ac4db3d5f51a015af3';
+        const TREASURY_ADDRESS = '0xe0136e325903292804bb669bdf78deb85dce3593';
+
+        let provider, signer, userAddress;
+        let chart, currentPrice = 0, startPrice = 0;
+        let betDirection = '', timerInterval, isBetting = false;
+        let priceData = []; // For chart
+        let betAmount = ethers.parseEther('0.1'); // Default
+        let pendingBetDirection = '';
+        let resultMessage = '';
+        let lastUpdateTime = 0; // For chart throttling
+
+        // Update bet amount on input change
+        document.getElementById('betAmount').onchange = (e) => {
+            const val = parseFloat(e.target.value);
+            if (val >= 0.1 && val <= 1) {
+                betAmount = ethers.parseEther(val.toString());
+            } else {
+                e.target.value = 0.1;
+                betAmount = ethers.parseEther('0.1');
+            }
+        };
+
+        // Chart setup with dark theme
+        const ctx = document.getElementById('btcChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: { 
+                labels: [], 
+                datasets: [{ 
+                    label: 'BTC Price (USD)', 
+                    data: [], 
+                    borderColor: '#29b474', 
+                    backgroundColor: 'rgba(41, 180, 116, 0.1)',
+                    fill: false,
+                    tension: 0.1 // Lower tension for less lag
+                }] 
+            },
+            options: { 
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#fff' } } },
+                scales: { 
+                    x: { ticks: { color: '#ccc' }, grid: { color: '#333' } },
+                    y: { 
+                        beginAtZero: false, 
+                        ticks: { color: '#ccc' }, 
+                        grid: { color: '#333' }
+                    }
+                },
+                elements: { point: { radius: 2 } } // Smaller points
+            }
+        });
+
+        // WebSocket for live BTC price updates (Binance 1m kline) - Throttled update
+        const ws = new WebSocket('wss://stream.binance.com:9443/ws/btcusdt@kline_1m');
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.k) {
+                const price = parseFloat(data.k.c);
+                updatePrice(price);
+                const now = Date.now();
+                if (now - lastUpdateTime > 1000) { // Update chart every 1 second
+                    addToChart(new Date(data.k.t).toLocaleTimeString(), price);
+                    lastUpdateTime = now;
+                }
+            }
+        };
+
+        function updatePrice(price) {
+            document.getElementById('currentPriceHeaderSpan').textContent = price.toFixed(2);
+            currentPrice = price;
+        }
+
+        function addToChart(label, price) {
+            priceData.push(price);
+            if (priceData.length > 10) { // Limit to 10 points for less lag
+                priceData.shift();
+                chart.data.labels.shift();
+            }
+            chart.data.labels.push(label);
+            chart.data.datasets[0].data = priceData;
+            chart.update('none'); // Silent update
+        }
+
+        // Initial price fetch from Coingecko
+        fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd')
+            .then(res => res.json())
+            .then(data => updatePrice(data.bitcoin.usd));
+
+        function resetGame() {
+            isBetting = false;
+            betDirection = '';
+            document.getElementById('pumpBtn').disabled = false;
+            document.getElementById('dumpBtn').disabled = false;
+            document.getElementById('timer').classList.add('hidden');
+            document.getElementById('timer').textContent = '';
+            document.getElementById('startPrice').classList.add('hidden');
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        // Modal functions
+        function showConfirmModal(direction) {
+            pendingBetDirection = direction;
+            document.getElementById('confirmModal').style.display = 'flex';
+        }
+
+        document.getElementById('yesBtn').onclick = () => {
+            document.getElementById('confirmModal').style.display = 'none';
+            proceedWithBet(pendingBetDirection);
+        };
+
+        document.getElementById('noBtn').onclick = () => {
+            document.getElementById('confirmModal').style.display = 'none';
+            pendingBetDirection = '';
+        };
+
+        // Connect wallet with debug logs
+        document.getElementById('connectBtn').onclick = async () => {
+            console.log('Button clicked!');
+            if (typeof window.ethereum !== 'undefined') {
+                console.log('Ethereum detected');
+                provider = new ethers.BrowserProvider(window.ethereum);
+                try {
+                    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    if (accounts.length === 0) throw new Error('No accounts found');
+                    console.log('Accounts requested');
+                    await switchToZenChain();
+                    signer = await provider.getSigner();
+                    userAddress = await signer.getAddress();
+                    document.getElementById('address').textContent = `${userAddress.slice(0,6)}...${userAddress.slice(-4)}`;
+                    updateBalance();
+                    document.getElementById('walletInfo').classList.remove('hidden');
+                    document.getElementById('betSection').classList.remove('hidden');
+                    document.getElementById('connectBtn').classList.add('hidden');
+                    document.getElementById('disconnectBtn').classList.remove('hidden');
+                    showStatus('Wallet connected successfully!');
+                    console.log('Connected:', userAddress);
+                } catch (err) {
+                    console.error('Connect error:', err);
+                    let msg = 'Connection failed: ' + err.message;
+                    if (err.message.includes('RPC') || err.message.includes('network')) {
+                        msg += '. Check your MetaMask RPC for ZenChain Testnet.';
+                    }
+                    showStatus(msg);
+                }
+            } else {
+                console.log('No Ethereum provider');
+                showStatus('Please install MetaMask or another EVM wallet!');
+            }
+        };
+
+        // Disconnect wallet
+        document.getElementById('disconnectBtn').onclick = () => {
+            document.getElementById('connectBtn').classList.remove('hidden');
+            document.getElementById('disconnectBtn').classList.add('hidden');
+            document.getElementById('walletInfo').classList.add('hidden');
+            document.getElementById('betSection').classList.add('hidden');
+            provider = null;
+            signer = null;
+            userAddress = null;
+            showStatus('Wallet disconnected.');
+            resetGame();
+        };
+
+        async function switchToZenChain() {
+            try {
+                await window.ethereum.request({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: '0x20d8' }],
+                });
+            } catch (switchError) {
+                if (switchError.code === 4902) {
+                    try {
+                        await window.ethereum.request({
+                            method: 'wallet_addEthereumChain',
+                            params: [ZENCHAIN_CONFIG],
+                        });
+                    } catch (addError) {
+                        throw new Error('Failed to add ZenChain Testnet: ' + addError.message);
+                    }
+                } else {
+                    throw switchError;
+                }
+            }
+        }
+
+        async function updateBalance() {
+            if (!provider || !userAddress) return;
+            try {
+                const balance = await provider.getBalance(userAddress);
+                document.getElementById('balance').textContent = parseFloat(ethers.formatEther(balance)).toFixed(4);
+            } catch (err) {
+                console.error('Balance error:', err);
+                showStatus('Failed to fetch balance: ' + err.message);
+            }
+        }
+
+        // Bet functions - Show modal first
+        document.getElementById('pumpBtn').onclick = () => showConfirmModal('pump');
+        document.getElementById('dumpBtn').onclick = () => showConfirmModal('dump');
+
+        async function proceedWithBet(direction) {
+            if (isBetting) return;
+            const betVal = parseFloat(ethers.formatEther(betAmount));
+            if (betVal < 0.1 || betVal > 1) {
+                showStatus('Bet amount must be between 0.1 and 1 ZTC.');
+                return;
+            }
+            startPrice = currentPrice;
+            betDirection = direction;
+            isBetting = true;
+            document.getElementById('pumpBtn').disabled = true;
+            document.getElementById('dumpBtn').disabled = true;
+            document.getElementById('startPrice').classList.remove('hidden');
+            document.getElementById('startPriceSpan').textContent = startPrice.toFixed(2);
+            showStatus(`Bet on ${direction.toUpperCase()} with ${betVal} ZTC. Sending to treasury...`);
+
+            try {
+                const tx = await signer.sendTransaction({
+                    to: TREASURY_ADDRESS,
+                    value: betAmount
+                });
+                console.log('Bet tx hash:', tx.hash); // Debug for bet deposit
+                await tx.wait();
+                console.log('Bet deposited to treasury successfully'); // Debug
+                showStatus('Bet placed! Waiting 1 minute...');
+                document.getElementById('timer').classList.remove('hidden');
+                startTimer();
+            } catch (err) {
+                console.error('Bet error:', err);
+                showStatus('Bet failed: ' + err.message);
+                resetGame();
+            }
+        }
+
+        function startTimer() {
+            let timeLeft = 60;
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(async () => {
+                timeLeft--;
+                document.getElementById('timer').textContent = `Time left: ${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                    await checkResult();
+                    resetGame();
+                }
+            }, 1000);
+        }
+
+        async function fetchWithRetry(url, maxRetries = 3) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url);
+                    if (response.ok) {
+                        return await response.json();
+                    }
+                } catch (err) {
+                    console.log(`Fetch attempt ${i + 1} failed:`, err);
+                }
+                if (i < maxRetries - 1) {
+                    await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1))); // Exponential backoff
+                }
+            }
+            throw new Error('Failed to fetch after retries');
+        }
+
+        async function checkResult() {
+            try {
+                console.log('Starting checkResult...'); // Debug
+                const data = await fetchWithRetry('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd');
+                const finalPrice = data.bitcoin.usd;
+
+                const winAmount = betAmount * 2n;
+                const won = (betDirection === 'pump' && finalPrice > startPrice) || (betDirection === 'dump' && finalPrice < startPrice);
+                resultMessage = `Final price: $${finalPrice.toFixed(2)}. Start: $${startPrice.toFixed(2)}. ${won ? 'You won! Please wait...' : 'You lost!'}`;
+                console.log('Result message:', resultMessage); // Debug log
+                showStatus(resultMessage);
+
+                if (won) {
+                    console.log('Processing payout...'); // Debug log
+                    const payoutHash = await payout(winAmount);
+                    if (payoutHash) {
+                        console.log('Payout successful, hash:', payoutHash); // Debug log
+                        // Show hash in status
+                        const link = `https://zentrace.io/tx/${payoutHash}`;
+                        showStatus(`You won! Transaction sent: <a href="${link}" target="_blank">${payoutHash.slice(0,10)}...${payoutHash.slice(-10)}</a>`);
+                    } else {
+                        console.log('Payout failed'); // Debug log
+                        showStatus(resultMessage + ' Payout failed - insufficient treasury balance. Send ZTC to treasury: ' + TREASURY_ADDRESS);
+                    }
+                } else {
+                    showStatus(`${resultMessage} You lost ${ethers.formatEther(betAmount)} ZTC to treasury.`);
+                }
+                updateBalance();
+                console.log('checkResult completed.'); // Debug
+            } catch (err) {
+                console.error('checkResult error:', err);
+                showStatus('Unable to fetch final price. Assuming loss. You lost ' + ethers.formatEther(betAmount) + ' ZTC to treasury.');
+                updateBalance();
+            }
+            // No auto-reset here, status remains
+        }
+
+        async function payout(winAmount) {
+            if (!provider) return null;
+            const treasuryWallet = new ethers.Wallet(TREASURY_PRIVATE_KEY, provider);
+            try {
+                // Check treasury balance first
+                const treasuryBalance = await provider.getBalance(TREASURY_ADDRESS);
+                console.log('Treasury balance:', ethers.formatEther(treasuryBalance));
+                if (treasuryBalance < winAmount) {
+                    console.error('Insufficient treasury balance');
+                    return null;
+                }
+                const tx = await treasuryWallet.sendTransaction({
+                    to: userAddress,
+                    value: winAmount
+                });
+                const receipt = await tx.wait();
+                console.log('Payout tx hash:', receipt.hash);
+                return receipt.hash;
+            } catch (err) {
+                console.error('Payout error:', err);
+                return null;
+            }
+        }
+
+        function showStatus(msg) {
+            console.log('Showing status:', msg); // Debug log
+            const statusEl = document.getElementById('status');
+            statusEl.innerHTML = msg; // Use innerHTML for links
+            statusEl.style.opacity = '0';
+            statusEl.style.transform = 'translateY(10px)';
+            setTimeout(() => {
+                statusEl.style.transition = 'all 0.3s ease';
+                statusEl.style.opacity = '1';
+                statusEl.style.transform = 'translateY(0)';
+            }, 100);
+        }
+
+        // Listen for account changes
+        if (window.ethereum) {
+            window.ethereum.on('accountsChanged', () => location.reload());
+            window.ethereum.on('chainChanged', () => location.reload());
+        }
+
+        // Initial update price header
+        setInterval(() => {
+            fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd')
+                .then(res => res.json())
+                .then(data => updatePrice(data.bitcoin.usd));
+        }, 10000); // Update every 10s if WS fails
+    </script>
+</body>
+</html>
